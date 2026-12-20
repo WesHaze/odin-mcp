@@ -6,6 +6,8 @@ The [specification](https://modelcontextprotocol.io/specification/2026-07-28) co
 
 [The fixture runner](scripts/test.mjs) loads the pinned upstream example files, generates one minimal value per definition, removes required fields individually and substitutes arrays for objects. The Odin reader checks 686 cases against the generated functions. The upstream examples are normalized through JSON parsing. The suite also starts an echo subprocess and checks discovery, listing, parse-error recovery, a notification with no reply and a multi-buffer Unicode tool call.
 
+[The HTTP suite](scripts/http-test.mjs) starts the native server on an OS-assigned loopback port, sends requests over TCP and checks discovery, concurrent echo requests, header validation, method and path rejection, malformed JSON and a finite chunked SSE subscription. CI runs the HTTP suite with the pinned nightly and the other tests with both compilers.
+
 The [protocol](tests/protocol_test.odin), [behavior](tests/behavior_test.odin) and [registry](tests/registry_test.odin) suites exercise the following areas.
 
 | Area | Tested behavior | Boundary |
@@ -20,11 +22,11 @@ The [protocol](tests/protocol_test.odin), [behavior](tests/behavior_test.odin) a
 | Multi-round trips | Missing capabilities, roots retry, distinct IDs and opaque state | Host verifies state integrity and protects against replay. |
 | Roots, sampling and elicitation | Request shapes, all upstream fixtures, roots answer matching | No model calls, filesystem discovery or consent UI. |
 | Stdio | Real process, multiple frames, large Unicode message, error recovery | Sequential server. Client supplies its own process manager. |
-| Streamable HTTP | Origin rejection, mirrored headers, Base64 names, parameter constraints, SSE events and comments | Adapter only. Host handles sockets, POST routing, content negotiation, duplicate headers, stream cancellation and SSE chunk assembly. |
+| Streamable HTTP | Origin rejection, mirrored headers, Base64 names, parameter constraints, SSE events and comments | Native server handles loopback sockets and POST routing. The application manages TLS, authorization, long-lived stream cancellation and client-side SSE chunk assembly. |
 | Authorization, discovery, registration and security | Metadata URL ordering, issuer matching, S256 advertisement and registration selection | No OAuth flow, token validation, redirect or network security tests. |
 
 ## Remaining verification
 
 The generated validators check structure, constants, alternatives, required fields, item limits and numeric bounds used by the pinned schema. Format annotations are advisory. Integer checks use Odin i64 tokens. The generator is specific to this revision and is not a general JSON Schema engine.
 
-Before claiming full interoperability, test against independent MCP implementations, including a real HTTP and OAuth deployment. Exercise streaming disconnects, concurrent requests, invalid credentials, token refresh, malicious discovery URLs, subscription recovery and host-enforced resource limits. These scenarios remain outside the preview suite.
+Before claiming full interoperability, test against independent MCP implementations, including an authenticated HTTP deployment. Exercise streaming disconnects, concurrent requests, invalid credentials, token refresh, malicious discovery URLs, subscription recovery and host-enforced resource limits. These scenarios remain outside the preview suite.

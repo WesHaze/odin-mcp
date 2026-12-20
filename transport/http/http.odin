@@ -4,6 +4,7 @@ package http
 import "core:encoding/json"
 import native "core:http/server"
 import "core:strings"
+import "core:strconv"
 import "core:nbio"
 import "../../server"
 import transport ".."
@@ -64,11 +65,15 @@ media :: proc(value: string) -> string {
 accepts :: proc(value: string) -> bool {
 	has_json, has_sse := false, false
 	for item in strings.split(value, ",") {
+		if strings.trim_space(item) == "" do continue
 		parts := strings.split(item, ";")
 		enabled := true
 		for option in parts[1:] {
 			q := strings.trim_space(option)
-			if strings.has_prefix(q, "q=") && strings.trim(q[2:], "0.") == "" do enabled = false
+			if len(q) >= 2 && strings.equal_fold(q[:2], "q=") {
+				weight, ok := strconv.parse_f64(q[2:])
+				if !ok || !(weight > 0 && weight <= 1) do enabled = false
+			}
 		}
 		if !enabled do continue
 		kind := strings.trim_space(parts[0])
@@ -142,6 +147,11 @@ guard :: proc(data: rawptr, ctx: ^native.Ctx, next: []native.Handler) {
 		return
 	}
 	h := transport.Headers{seen["mcp-protocol-version"], seen["mcp-method"], seen["mcp-name"]}
+	// HTTP cancellation is signalled by disconnecting the stream.
+	if h.method == "notifications/cancelled" {
+		reject(ctx, .Bad_Request)
+		return
+	}
 	native.context_add(ctx, Request{h, params})
 	native.handle(next, ctx)
 }

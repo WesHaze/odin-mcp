@@ -61,9 +61,12 @@ post :: proc(s: ^server.Server, h: Headers, data: string, origin: ^string, allow
 	   !matches_header(expected.name, h.name) || !match_parameters(s, msg, supplied) {
 		return 400, p.encode(p.failure(msg["id"], -32020, "Header mismatch"))
 	}
+	// A subscription callback may finish the transaction synchronously.
+	// Snapshot every value needed from request storage before calling it.
+	listening := h.method == "subscriptions/listen" && "id" in msg
 	reply := server.dispatch(s, value)
 	if reply == nil {
-		if h.method == "subscriptions/listen" do return 200, ""
+		if listening do return 200, ""
 		return 202, ""
 	}
 	code := p.number(p.object(reply["error"])["code"])

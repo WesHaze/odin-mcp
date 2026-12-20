@@ -60,6 +60,8 @@ try {
   assert.equal((await call('blocked',{'Mcp-Name':['echo','echo']})).status,400)
   assert.equal((await call('blocked',{Origin:'https://example.org'})).status,403)
   assert.equal((await call('blocked',{Accept:'application/json, text/event-stream;q=0'})).status,406)
+  assert.equal((await call('blocked',{Accept:'application/json, text/event-stream;Q=0.00'})).status,406)
+  assert.equal((await call('valid',{Accept:'application/json, text/event-stream;q=0.5'})).status,200)
   assert.equal((await call('blocked',{'Content-Type':'text/plain'})).status,415)
   for(const verb of ['GET','DELETE']){
     const r=await send('tools/list',{}, {},verb)
@@ -68,6 +70,8 @@ try {
   }
   assert.equal((await send('tools/list',{}, {},'POST','/other')).status,404)
   assert.equal((await send('unknown')).status,404)
+  const cancel=JSON.stringify({jsonrpc:'2.0',method:'notifications/cancelled',params:{requestId:1}})
+  assert.equal((await send('notifications/cancelled',{}, {},'POST','/mcp',cancel)).status,400)
   const invalid=await send('tools/list',{}, {},'POST','/mcp','{')
   assert.equal(JSON.parse(invalid.body).error.code,-32700)
   const stream=await send('subscriptions/listen',{notifications:{toolsListChanged:true}})

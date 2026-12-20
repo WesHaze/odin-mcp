@@ -4,7 +4,7 @@ Start with a small issue for API changes. Include the use case, affected MCP rev
 
 ## Local checks
 
-Use Odin dev-2026-12 and Node.js 22 or later. Node runs the developer scripts with built-in modules only. It is not part of the library.
+Use the 2026-12-20 Odin nightly (or a compatible compiler with core:http/server) and Node.js 22 or later. Node runs the developer scripts with built-in modules only. It is not part of the library.
 
 ```sh
 git clone --filter=blob:none --no-checkout https://github.com/modelcontextprotocol/modelcontextprotocol.git .spec
@@ -14,9 +14,10 @@ node scripts/schema.mjs .spec
 git diff --exit-code -- protocol/schema.odin
 odin test tests -strict-style -vet
 node scripts/test.mjs .spec
+node scripts/http-test.mjs
 ```
 
-The test scripts compile the fixture reader and example into a temporary directory. They never download dependencies. The Odin unit tests run offline without the checkout.
+CI also checks stdio and schema compatibility with dev-2026-12. The HTTP test binds to an ephemeral loopback port and stops its child process on exit. The test scripts compile the fixture reader and example into a temporary directory. They never download dependencies. The Odin unit tests run offline without the checkout.
 
 ## Style and ownership
 
