@@ -34,6 +34,15 @@ headers :: proc(msg: json.Object) -> Headers {
 	return {version, method, header_value(name)}
 }
 
+@(private)
+matches_header :: proc(expected, actual: string) -> bool {
+	if expected == actual do return true
+	if !strings.has_prefix(actual, "=?base64?") || !strings.has_suffix(actual, "?=") || len(actual) < 11 do return false
+	data, err := base64.decode(actual[9:len(actual)-2])
+	if err != nil do return false
+	return header_value(string(data)) == expected
+}
+
 // Call only after host authentication, authorization and media-type checks.
 // A missing Origin is represented by nil. Never accept an empty or null origin.
 post :: proc(s: ^server.Server, h: Headers, data: string, origin: ^string, allowed: []string, supplied: Parameters = nil) -> (status: int, body: string) {
@@ -48,7 +57,8 @@ post :: proc(s: ^server.Server, h: Headers, data: string, origin: ^string, allow
 	if !ok do return 400, p.encode(p.failure(nil, -32700, "Parse error"))
 	msg := p.object(value)
 	expected := headers(msg)
-	if h.version == "" || h.method == "" || h != expected || !match_parameters(s, msg, supplied) {
+	if h.version == "" || h.method == "" || h.version != expected.version || h.method != expected.method ||
+	   !matches_header(expected.name, h.name) || !match_parameters(s, msg, supplied) {
 		return 400, p.encode(p.failure(msg["id"], -32020, "Header mismatch"))
 	}
 	reply := server.dispatch(s, value)

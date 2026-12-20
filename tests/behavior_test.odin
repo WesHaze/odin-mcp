@@ -19,6 +19,10 @@ http_binding :: proc(t: ^testing.T) {
 	origin := "https://example.org"
 	status, response := transport.post(&s, h, body, &origin, nil)
 	expect(t, status == 403)
+	h.name = "=?base64?ZmlsZTovLy9h?="
+	status, response = transport.post(&s, h, body, &origin, []string{origin})
+	resource_error, valid := p.parse(response)
+	expect(t, valid && p.number(p.object(p.object(resource_error)["error"])["code"]) == -32602)
 	h.name = "file:///b"
 	status, response = transport.post(&s, h, body, &origin, []string{origin})
 	msg, parsed := p.parse(response)

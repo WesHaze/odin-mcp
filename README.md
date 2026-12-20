@@ -6,6 +6,8 @@ Build a Model Context Protocol server in Odin or add MCP message handling to an 
 
 Targets [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28). Experimental, with a blocking stdio server and transport-independent client helpers. No legacy initialization handshake. Clients limited to earlier revisions will need an adapter.
 
+[Releases](https://github.com/WesHaze/odin-mcp/releases) · [Coverage and limits](COVERAGE.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
 ## Try the echo tool
 
 With Odin dev-2026-12, run from the repository root.
@@ -25,7 +27,7 @@ The first content block in the result contains `Hello from Odin`. The process re
 ## Share a checkout between projects
 
 ```sh
-git clone https://github.com/WesHaze/odin-mcp.git ../odin-mcp
+git clone --branch v0.1.0-alpha.1 https://github.com/WesHaze/odin-mcp.git ../odin-mcp
 odin build . -collection:mcp=../odin-mcp
 ```
 
@@ -39,6 +41,12 @@ Use `import "mcp:server"` and `import "mcp:transport"` as in the [echo example](
 | `mcp:client` | Construct requests with per-call metadata, classify replies by method and ID, and create cancellations. |
 | `mcp:protocol` | Parse and encode JSON, validate values against named MCP definitions. |
 | `mcp:transport` | Run a blocking newline-delimited stdio loop. |
+
+## Integrating with a host
+
+Client code builds a JSON object with `client.request`, checks its success flag and transmits `protocol.encode` of that object. Keep the request alive until `client.classify` accepts its matching reply. A multi-round trip or paginated result can be continued with `client.follow_up`. Allocate a new ID each time.
+
+For HTTP, supply your own listener. Check authentication, media types and size limits first. Reject duplicate headers. Map MCP-Protocol-Version, Mcp-Method and Mcp-Name to `transport.Headers`. Pass lower-case Mcp-Param headers separately to `transport.post`. Return the status and JSON body it supplies. Leave a successful subscription stream open when the listen callback takes ownership. The callback must send the acknowledgement before other events and copy retained data. Use `transport.event` and `transport.read_event` for complete SSE events. Clients can use `transport.parameters` to validate header annotations and build parameter headers. Exclude invalid definitions.
 
 ## Ownership
 

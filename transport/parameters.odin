@@ -81,7 +81,7 @@ match_parameters :: proc(s: ^server.Server, msg: json.Object, supplied: Paramete
 		expected, ok := parameters(p.object(tool.description["inputSchema"]), p.object(params["arguments"]))
 		if !ok || len(expected) != len(supplied) do return false
 		for k, v in expected {
-			if k not_in supplied || supplied[k] != v do return false
+			if k not_in supplied || !matches_header(v, supplied[k]) do return false
 		}
 		return true
 	}
