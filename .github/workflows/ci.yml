@@ -12,12 +12,15 @@ jobs:
           - os: ubuntu-24.04
             platform: linux-amd64
             digest: ba6a84b22abf05827792352b859a573ddca5c25c7fd1743ca9194609b11fec01
+            nightly: 93e7767ee948ca8d1f88a4bc79585fe6913cd1fbab45a820df0beefd487db094
           - os: macos-15
             platform: macos-arm64
             digest: bb143e9cfcab34212fe431d40d8b728d75e6d1fd6491d7c0fa91cf97e07ec1fe
+            nightly: 8332107daa033bb91cdefdfca352346baf268ad7e269a2850e68145f25439f6b
           - os: windows-2025
             platform: windows-amd64
             digest: d2eb99e47200927217e45a7be8de807178bf635111ff43041795290fa2ddaea8
+            nightly: 4db323daff799d8d3ed8dc94d2f74cfbbef35ac5dfc25258d011f952e68fba05
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
@@ -51,3 +54,23 @@ jobs:
           git diff --exit-code -- protocol
           odin test tests -strict-style -vet
           node scripts/test.mjs .spec
+      - name: Install native HTTP toolchain (0987334)
+        shell: pwsh
+        run: |
+          $suffix = if ($IsWindows) { 'zip' } else { 'tar.gz' }
+          $file = "odin-${{ matrix.platform }}-nightly%2B2026-12-20.$suffix"
+          $dest = Join-Path $env:RUNNER_TEMP nightly
+          New-Item -ItemType Directory $dest
+          $archive = Join-Path $env:RUNNER_TEMP "nightly.$suffix"
+          Invoke-WebRequest "https://f001.backblazeb2.com/file/odin-binaries/nightly/$file" -OutFile $archive
+          if ((Get-FileHash $archive).Hash -ne '${{ matrix.nightly }}') { throw 'Checksum mismatch' }
+          if ($IsWindows) { Expand-Archive $archive $dest } else { tar -xzf $archive -C $dest }
+          $bin = if ($IsWindows) { 'odin.exe' } else { 'odin' }
+          (Get-ChildItem $dest -Recurse -File -Filter $bin | Select-Object -First 1).DirectoryName >> $env:GITHUB_PATH
+      - name: Verify native HTTP, SSE and compatibility
+        shell: bash
+        run: |
+          odin version
+          odin test tests -strict-style -vet
+          node scripts/test.mjs .spec
+          node scripts/http-test.mjs
