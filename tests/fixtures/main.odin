@@ -15,12 +15,14 @@ main :: proc() {
 		i := strings.index(line, "\t")
 		name, body := line[:i], line[i+1:]
 		value, ok := p.parse(body)
-		if !ok || !p.valid(name, value) {
-			fmt.eprintln("Rejected fixture", name, body[:min(100, len(body))])
+		negative := strings.has_prefix(name, "!")
+		if negative do name = name[1:]
+		if !ok || p.valid(name, value) == negative {
+			fmt.eprintln("Unexpected verdict for", name, body[:min(100, len(body))])
 			failed += 1
 		}
 		count += 1
 	}
-	fmt.println(count, "examples tested,", failed, "failures")
+	fmt.println(count, "schema cases tested,", failed, "failures")
 	if failed > 0 || count == 0 do os.exit(1)
 }

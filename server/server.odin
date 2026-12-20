@@ -20,7 +20,8 @@ Server :: struct {
 	name, version: string,
 	tools, resources, prompts: []Entry,
 	templates: []json.Object,
-	read_template, complete, listen: Handler,
+	read_template, complete: Handler,
+	listen: proc(id: json.Value, filter: json.Object, user: rawptr) -> Error,
 	cancel: proc(params: json.Object, user: rawptr),
 	user: rawptr,
 }
@@ -36,6 +37,11 @@ discover :: proc(s: ^Server) -> json.Object {
 	if len(s.tools) > 0 do caps["tools"] = json.Object{}
 	if len(s.resources)+len(s.templates) > 0 do caps["resources"] = json.Object{}
 	if len(s.prompts) > 0 do caps["prompts"] = json.Object{}
+	if s.listen != nil {
+		if len(s.tools) > 0 do caps["tools"] = json.Object{"listChanged" = true}
+		if len(s.prompts) > 0 do caps["prompts"] = json.Object{"listChanged" = true}
+		if "resources" in caps do caps["resources"] = json.Object{"listChanged" = true, "subscribe" = true}
+	}
 	if s.complete != nil do caps["completions"] = json.Object{}
 	return json.Object{"supportedVersions" = json.Array{p.VERSION}, "capabilities" = caps}
 }
@@ -66,7 +72,6 @@ invoke :: proc(s: ^Server, method: string, params: json.Object) -> (json.Object,
 	case "resources/read":
 		entries, key, handler = s.resources, "uri", s.read_template
 	case "completion/complete": handler = s.complete
-	case "subscriptions/listen": handler = s.listen
 	}
 	for entry in entries {
 		if p.str(entry.description[key]) == p.str(params[key]) {
@@ -75,7 +80,7 @@ invoke :: proc(s: ^Server, method: string, params: json.Object) -> (json.Object,
 		}
 	}
 	if handler != nil do return handler(params, s.user)
-	if method == "resources/read" do return nil, {-32002, "Resource not found", nil}
+	if method == "resources/read" do return nil, {-32602, "Resource not found", nil}
 	if method == "tools/call" || method == "prompts/get" do return nil, {-32602, "Unknown name", nil}
 	return nil, {-32601, "Method not found", nil}
 }
@@ -101,6 +106,13 @@ dispatch :: proc(s: ^Server, value: json.Value) -> json.Object {
 		data := json.Object{"requested" = version, "supported" = json.Array{p.VERSION}}
 		return p.failure(id, -32022, "Unsupported protocol version", data)
 	}
+	if method == "subscriptions/listen" {
+		if s.listen == nil do return p.failure(id, -32601, "Method not found")
+		err := s.listen(id, p.object(params["notifications"]), s.user)
+		if err.code != 0 do return p.failure(id, err.code, err.message, err.data)
+		// The host emitted the acknowledgement and owns the open stream.
+		return nil
+	}
 	result, err := invoke(s, method, params)
 	if err.code != 0 do return p.failure(id, err.code, err.message, err.data)
 	if result == nil do return p.failure(id, -32603, "Missing handler result")
@@ -116,6 +128,13 @@ dispatch :: proc(s: ^Server, value: json.Value) -> json.Object {
 	meta[p.SERVER_INFO] = json.Object{"name" = s.name, "version" = s.version}
 	result["_meta"] = meta
 	if !p.valid_result(method, result) do return p.failure(id, -32603, "Invalid handler result")
+	if p.str(result["resultType"]) == "input_required" {
+		required := missing(params, result)
+		if len(required) > 0 {
+			data := json.Object{"requiredCapabilities" = required}
+			return p.failure(id, -32021, "Missing required client capability", data)
+		}
+	}
 	return json.Object{"jsonrpc" = "2.0", "id" = id, "result" = result}
 }
 

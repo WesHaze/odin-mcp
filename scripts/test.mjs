@@ -20,6 +20,32 @@ try {
     }
   }
   assert.equal(rows.length,131)
+  const defs=JSON.parse(fs.readFileSync(path.join(base,'../schema.json'))).$defs
+  // Build minimal witnesses and remove each required field independently.
+  function witness(s) {
+    if(s.$ref) return witness(defs[s.$ref.split('/').pop()])
+    if('const' in s) return s.const
+    if(s.enum) return s.enum[0]
+    if(s.anyOf) return witness(s.anyOf[0])
+    if(s.allOf) return Object.assign({}, ...s.allOf.map(witness))
+    const type=[s.type].flat()[0]
+    if(type==='object') return Object.fromEntries((s.required??[]).map(k=>[k,witness(s.properties[k])]))
+    if(type==='array') return []
+    if(type==='string') return 'example'
+    if(type==='boolean') return false
+    return s.minimum??0
+  }
+  for(const [name,s] of Object.entries(defs)){
+    const value=witness(s)
+    rows.push(name+'\t'+JSON.stringify(value))
+    for(const k of s.required??[]){
+      const invalid={...value}
+      delete invalid[k]
+      rows.push('!'+name+'\t'+JSON.stringify(invalid))
+    }
+    if(s.type==='object') rows.push('!'+name+'\t[]')
+  }
+  console.log('131 upstream examples, '+Object.keys(defs).length+' definitions, '+rows.filter(r=>r.startsWith('!')).length+' negative cases')
   const data = path.join(tmp,'fixtures.tsv')
   fs.writeFileSync(data,rows.join('\n'))
   const build = dir=>{
