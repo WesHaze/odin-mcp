@@ -4,9 +4,20 @@
 
 Build a Model Context Protocol server in Odin or add MCP message handling to an existing application. The library uses Odin's standard library and compiles into your program. No DLL, package manager or code generation step is needed by consumers.
 
-Targets [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28). Experimental, with native HTTP/1.1 and stdio servers and transport-independent client helpers. No legacy initialization handshake. Clients limited to earlier revisions will need an adapter.
+This alpha targets [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28) and includes native HTTP/1.1 and stdio servers plus client message helpers.
 
 [Releases](https://github.com/WesHaze/odin-mcp/releases) · [Coverage and limits](COVERAGE.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+## Known limitations
+
+**The HTTP example is unauthenticated and intended for local use.** Keep it on loopback. Before exposing tools to other users, review the [security guide](SECURITY.md).
+
+- **TLS and OAuth** — The listener serves plain HTTP. Terminate TLS in a reverse proxy or host application. Your application must handle OAuth, validate tokens and enforce permissions. `Options.authorize` is a hook for your access checks.
+- **Cancellation and concurrency** — Stdio processes one request at a time and cannot interrupt a running handler. The HTTP listener uses one event-loop thread. Your application must schedule long-running work, cancel it on disconnect and clean up open streams.
+- **Client transport** — The client helpers build and validate messages. Your application manages subprocesses, HTTP connections and incoming SSE streams.
+- **Compatibility** — Clients that require the older `initialize` handshake need an adapter. Full interoperability with independent MCP implementations remains unverified.
+
+See the [coverage matrix](COVERAGE.md) for what CI tests and which behaviors remain unverified.
 
 ## Try the echo tool
 
