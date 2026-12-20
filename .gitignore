@@ -1,0 +1,10 @@
+.spec/
+*.exe
+*.pdb
+*.obj
+*.o
+*.dSYM/
+.DS_Store
+/echo
+/tests.bin
+/.env

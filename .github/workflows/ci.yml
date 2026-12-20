@@ -1,0 +1,52 @@
+name: CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-amd64
+            digest: ba6a84b22abf05827792352b859a573ddca5c25c7fd1743ca9194609b11fec01
+          - os: macos-15
+            platform: macos-arm64
+            digest: bb143e9cfcab34212fe431d40d8b728d75e6d1fd6491d7c0fa91cf97e07ec1fe
+          - os: windows-2025
+            platform: windows-amd64
+            digest: d2eb99e47200927217e45a7be8de807178bf635111ff43041795290fa2ddaea8
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: modelcontextprotocol/modelcontextprotocol
+          ref: 4f01812225e7f3862d9ebf19de6b8e173e253102
+          path: .spec
+          persist-credentials: false
+          sparse-checkout: schema/2026-07-28
+      - name: Install verified Odin release
+        shell: pwsh
+        run: |
+          $suffix = if ($IsWindows) { 'zip' } else { 'tar.gz' }
+          $file = "odin-${{ matrix.platform }}-dev-2026-12.$suffix"
+          $dest = Join-Path $env:RUNNER_TEMP compiler
+          New-Item -ItemType Directory $dest
+          Invoke-WebRequest "https://github.com/odin-lang/Odin/releases/download/dev-2026-12/$file" -OutFile $file
+          if ((Get-FileHash $file).Hash -ne '${{ matrix.digest }}') { throw 'Checksum mismatch' }
+          if ($IsWindows) { Expand-Archive $file $dest } else { tar -xzf $file -C $dest }
+          $bin = if ($IsWindows) { 'odin.exe' } else { 'odin' }
+          (Get-ChildItem $dest -Recurse -File -Filter $bin | Select-Object -First 1).DirectoryName >> $env:GITHUB_PATH
+      - name: Verify generated code and run tests
+        shell: bash
+        run: |
+          odin version
+          node scripts/schema.mjs .spec
+          git diff --exit-code -- protocol
+          odin test tests -strict-style -vet
+          node scripts/test.mjs .spec
