@@ -1,5 +1,5 @@
 #+feature dynamic-literals
-package protocol
+package mcp_protocol
 
 import "core:encoding/json"
 

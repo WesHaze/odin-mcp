@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). MCP revision dates are independent of library versions. Expect API changes during the 0.x series. Pin a tag or commit in production builds.
 
+## Unreleased
+
+- Renamed the Odin package at `mcp:protocol` to `mcp_protocol` so it can link alongside other libraries declaring `protocol`. The import path and local qualifiers are unchanged.
+
 ## 0.2.0-alpha.1 — 2026-12-20
 
 - Added `mcp:transport/http` using Odin's native HTTP/1.1 server. Start a loopback listener or mount the handler chain in an existing server.

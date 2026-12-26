@@ -11,6 +11,7 @@ function run(cmd,args,input) {
   return r.stdout
 }
 try {
+  run('odin',['check','tests/coexistence','-no-entry-point','-collection:mcp=.'])
   const base = path.join(process.argv[2],'schema/2026-07-28/examples')
   const rows = []
   for(const name of fs.readdirSync(base)){
